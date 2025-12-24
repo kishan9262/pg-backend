@@ -12,6 +12,7 @@ const pgRoutes = require('./routes/pg');
 const roomBedRoutes = require('./routes/roomBed');
 const tenantRoutes = require('./routes/tenant');
 const expenseRoutes = require('./routes/expense');
+const depositRoutes = require('./routes/deposit');
 
 const app = express();
 
@@ -68,6 +69,7 @@ app.use('/api/pg', pgRoutes);
 app.use('/api', roomBedRoutes);
 app.use('/api/tenant', tenantRoutes);
 app.use('/api/expense', expenseRoutes);
+app.use('/api/deposit', depositRoutes);
 
 /**
  * 404
