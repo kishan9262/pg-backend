@@ -1,6 +1,6 @@
 const User = require('../models/User');
 const { hashPassword, comparePassword } = require('../utils/bcrypt');
-const { generateToken, sendTokenCookie, clearTokenCookie } = require('../utils/jwt');
+const { generateToken } = require('../utils/jwt');
 const crypto = require('crypto');
 
 /**
@@ -57,12 +57,12 @@ const login = async (req, res, next) => {
             });
         }
 
-        // Generate token and send cookie
+        // Generate token
         const token = generateToken({ id: user.id });
-        sendTokenCookie(res, token);
 
         res.status(200).json({
             success: true,
+            token, // Return token in response
             data: {
                 id: user.id,
                 email: user.email,
@@ -80,8 +80,7 @@ const login = async (req, res, next) => {
  */
 const logout = async (req, res, next) => {
     try {
-        clearTokenCookie(res);
-
+        // Client-side will handle token removal
         res.status(200).json({
             success: true,
             message: 'Logged out successfully',
