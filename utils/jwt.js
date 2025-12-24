@@ -20,8 +20,8 @@ const sendTokenCookie = (res, token) => {
 
     res.cookie('token', token, {
         httpOnly: true,
-        secure: isProduction,
-        sameSite: isProduction ? 'none' : 'lax',
+        secure: isProduction, // REQUIRED
+        sameSite: isProduction ? 'none' : 'lax', // REQUIRED
         path: '/',
         expires: new Date(Date.now() + (process.env.JWT_COOKIE_EXPIRE || 7) * 24 * 60 * 60 * 1000),
     });

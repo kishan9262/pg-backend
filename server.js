@@ -1,81 +1,94 @@
-const express = require('express');
-const cors = require('cors');
-const cookieParser = require('cookie-parser');
-const dotenv = require('dotenv');
-const { testConnection } = require('./config/db');
-const errorHandler = require('./middleware/errorHandler');
+const express = require("express");
+const cors = require("cors");
+const cookieParser = require("cookie-parser");
+const dotenv = require("dotenv");
+const { testConnection } = require("./config/db");
+const errorHandler = require("./middleware/errorHandler");
 
-// Load environment variables
+// Load env
 dotenv.config();
 
-// Import routes
-const authRoutes = require('./routes/auth');
-const pgRoutes = require('./routes/pg');
-const roomBedRoutes = require('./routes/roomBed');
-const tenantRoutes = require('./routes/tenant');
-const expenseRoutes = require('./routes/expense');
+const authRoutes = require("./routes/auth");
+const pgRoutes = require("./routes/pg");
+const roomBedRoutes = require("./routes/roomBed");
+const tenantRoutes = require("./routes/tenant");
+const expenseRoutes = require("./routes/expense");
 
-// Initialize express app
 const app = express();
 
-// Trust the first proxy (load balancer)
-app.set('trust proxy', 1);
+/**
+ * 🚨 REQUIRED FOR RAILWAY / HTTPS PROXY
+ */
+app.set("trust proxy", 1);
 
-// CORS configuration
-const corsOptions = {
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
-    credentials: true, // Allow cookies
-    optionsSuccessStatus: 200,
-};
+/**
+ * ✅ PRODUCTION SAFE CORS CONFIG
+ */
+const allowedOrigins = [
+  "https://pg-frontend-sooty.vercel.app",
+  "http://localhost:3000"
+];
 
-// Middleware
-app.use(cors(corsOptions));
+app.use(cors({
+  origin: function (origin, callback) {
+    if (!origin) return callback(null, true); // allow Postman / server calls
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error("CORS not allowed"));
+  },
+  credentials: true
+}));
+
+/**
+ * Middleware
+ */
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// Test database connection
+/**
+ * DB Test
+ */
 testConnection();
 
-// Health check route
-app.get('/api/health', (req, res) => {
-    res.status(200).json({
-        success: true,
-        message: 'PG Management API is running',
-        timestamp: new Date().toISOString(),
-    });
+/**
+ * Health Check
+ */
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "API running"
+  });
 });
 
-// Mount routes
-app.use('/api/auth', authRoutes);
-app.use('/api/pg', pgRoutes);
-app.use('/api', roomBedRoutes); // Mounts /api/room and /api/bed
-app.use('/api/tenant', tenantRoutes);
-app.use('/api/expense', expenseRoutes);
+/**
+ * Routes
+ */
+app.use("/api/auth", authRoutes);
+app.use("/api/pg", pgRoutes);
+app.use("/api", roomBedRoutes);
+app.use("/api/tenant", tenantRoutes);
+app.use("/api/expense", expenseRoutes);
 
-// 404 handler
+/**
+ * 404
+ */
 app.use((req, res) => {
-    res.status(404).json({
-        success: false,
-        error: 'Route not found',
-    });
+  res.status(404).json({ success: false, error: "Route not found" });
 });
 
-// Error handling middleware (must be last)
+/**
+ * Error Handler
+ */
 app.use(errorHandler);
 
-// Start server
-const PORT = process.env.PORT || 5000;
+/**
+ * Server
+ */
+const PORT = process.env.PORT || 5001;
 app.listen(PORT, () => {
-    console.log('');
-    console.log('===========================================');
-    console.log('   PG Management System - Backend API');
-    console.log('===========================================');
-    console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode`);
-    console.log(`Port: ${PORT}`);
-    console.log(`Frontend URL: ${process.env.FRONTEND_URL || 'http://localhost:3000'}`);
-    console.log('===========================================');
-    console.log('');
+  console.log(`Server running on port ${PORT}`);
 });
 
 module.exports = app;
