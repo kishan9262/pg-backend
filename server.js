@@ -18,6 +18,9 @@ const expenseRoutes = require('./routes/expense');
 // Initialize express app
 const app = express();
 
+// Trust the first proxy (load balancer)
+app.set('trust proxy', 1);
+
 // CORS configuration
 const corsOptions = {
     origin: process.env.FRONTEND_URL || 'http://localhost:3000',
