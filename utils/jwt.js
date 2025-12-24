@@ -31,11 +31,12 @@ const verifyToken = (token) => {
  * @param {string} token - JWT token
  */
 const sendTokenCookie = (res, token) => {
+    const isProduction = process.env.NODE_ENV === 'production';
     const options = {
         expires: new Date(Date.now() + (process.env.JWT_COOKIE_EXPIRE || 7) * 24 * 60 * 60 * 1000),
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        secure: isProduction, // Secure is required for SameSite=None
+        sameSite: isProduction ? 'none' : 'lax', // Allow cross-site in production
     };
 
     res.cookie('token', token, options);
