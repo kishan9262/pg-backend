@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 
 require('dotenv').config();
 
-const DEFAULT_EMAIL = process.env.SEED_ADMIN_EMAIL || 'admin@pg.com';
+const DEFAULT_EMAIL = process.env.SEED_ADMIN_EMAIL || 'admin@gmail.com';
 const DEFAULT_PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'admin123';
 
 /** @type {import('sequelize-cli').Migration} */

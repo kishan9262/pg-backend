@@ -89,7 +89,7 @@ npm run seed
 
 Default credentials:
 
-- Email: `admin@pg.com`
+- Email: `admin@gmail.com`
 - Password: `admin123`
 
 Override with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` in `.env` if needed. Change the password in production.
@@ -241,7 +241,7 @@ curl http://localhost:5000/api/health
 # Login
 curl -X POST http://localhost:5000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@pg.com","password":"your_password"}' \
+  -d '{"email":"admin@gmail.com","password":"admin123"}' \
   -c cookies.txt
 
 # Get current user
