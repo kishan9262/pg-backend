@@ -80,13 +80,25 @@ npm run db:migrate:undo
 
 ### 5. Create Admin User
 
-Run the seed script to create your admin user:
+Run Sequelize seeders to create the default admin user:
 
 ```bash
 npm run seed
+# or: npx sequelize-cli db:seed:all
 ```
 
-Follow the prompts to enter email and password.
+Default credentials:
+
+- Email: `admin@pg.com`
+- Password: `admin123`
+
+Override with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` in `.env` if needed. Change the password in production.
+
+Undo seeds:
+
+```bash
+npm run db:seed:undo
+```
 
 ### 6. Start Server
 
@@ -200,8 +212,8 @@ backend/
 ├── utils/
 │   ├── jwt.js                # JWT utilities
 │   └── bcrypt.js             # Password hashing
-├── scripts/
-│   └── seedAdmin.js          # Admin user seeder
+├── seeders/
+│   └── *-default-admin-user.js  # Default admin user seeder
 ├── .env.example
 ├── .gitignore
 ├── package.json
