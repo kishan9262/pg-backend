@@ -1,11 +1,9 @@
+require('dotenv').config();
+
 const express = require('express');
 const cors = require('cors');
-const dotenv = require('dotenv');
 const { testConnection } = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
-
-// Load env
-dotenv.config();
 
 const authRoutes = require('./routes/auth');
 const pgRoutes = require('./routes/pg');

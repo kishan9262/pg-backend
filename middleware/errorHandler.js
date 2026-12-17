@@ -10,14 +10,21 @@ const errorHandler = (err, req, res, next) => {
         message: err.message || 'Internal Server Error',
     };
 
-    // MySQL duplicate key error
-    if (err.code === 'ER_DUP_ENTRY') {
+    const dbError = err.original || err.parent || err;
+    const dbCode = err.code || dbError.code;
+
+    // MySQL / Sequelize duplicate key error
+    if (dbCode === 'ER_DUP_ENTRY' || err.name === 'SequelizeUniqueConstraintError') {
         error.statusCode = 400;
         error.message = 'Duplicate entry. This record already exists.';
     }
 
-    // MySQL foreign key constraint error
-    if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+    // MySQL / Sequelize foreign key constraint error
+    if (
+        dbCode === 'ER_NO_REFERENCED_ROW_2' ||
+        dbCode === 'ER_NO_REFERENCED_ROW' ||
+        err.name === 'SequelizeForeignKeyConstraintError'
+    ) {
         error.statusCode = 400;
         error.message = 'Invalid reference. Related record does not exist.';
     }

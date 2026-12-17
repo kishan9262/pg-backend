@@ -1,105 +1,123 @@
-const { pool } = require('../config/db');
+const { DataTypes, Op } = require('sequelize');
+const { sequelize, modelOptions } = require('./sequelize');
+const { preserveWrites, wasUpdated } = require('./preserveWrites');
 
 /**
- * User Model - Database operations for users table
+ * User Model - admin accounts
  */
-class User {
-    /**
-     * Find user by email
-     * @param {string} email
-     * @returns {Promise<Object|null>}
-     */
-    static async findByEmail(email) {
-        try {
-            const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
-            return rows[0] || null;
-        } catch (error) {
-            throw error;
-        }
-    }
+const User = sequelize.define(
+    'User',
+    {
+        id: {
+            type: DataTypes.INTEGER,
+            autoIncrement: true,
+            primaryKey: true,
+        },
+        email: {
+            type: DataTypes.STRING(255),
+            allowNull: false,
+            unique: true,
+        },
+        password_hash: {
+            type: DataTypes.STRING(255),
+            allowNull: false,
+        },
+        reset_token: {
+            type: DataTypes.STRING(255),
+            allowNull: true,
+            defaultValue: null,
+        },
+        reset_token_expiry: {
+            type: DataTypes.DATE,
+            allowNull: true,
+            defaultValue: null,
+        },
+    },
+    modelOptions('users', {
+        indexes: [
+            { name: 'idx_email', fields: ['email'] },
+            { name: 'idx_reset_token', fields: ['reset_token'] },
+        ],
+    })
+);
 
-    /**
-     * Find user by ID
-     * @param {number} id
-     * @returns {Promise<Object|null>}
-     */
-    static async findById(id) {
-        try {
-            const [rows] = await pool.query('SELECT id, email, created_at FROM users WHERE id = ?', [id]);
-            return rows[0] || null;
-        } catch (error) {
-            throw error;
-        }
-    }
+preserveWrites(User);
 
-    /**
-     * Create new user
-     * @param {Object} userData - { email, password_hash }
-     * @returns {Promise<Object>}
-     */
-    static async create(userData) {
-        try {
-            const [result] = await pool.query('INSERT INTO users (email, password_hash) VALUES (?, ?)', [
-                userData.email,
-                userData.password_hash,
-            ]);
-            return { id: result.insertId, email: userData.email };
-        } catch (error) {
-            throw error;
-        }
-    }
+/**
+ * Find user by email
+ * @param {string} email
+ * @returns {Promise<Object|null>}
+ */
+User.findByEmail = async function (email) {
+    const user = await User.findOne({ where: { email } });
+    return user ? user.get({ plain: true }) : null;
+};
 
-    /**
-     * Update reset token and expiry
-     * @param {string} email
-     * @param {string} token
-     * @param {Date} expiry
-     * @returns {Promise<boolean>}
-     */
-    static async setResetToken(email, token, expiry) {
-        try {
-            const [result] = await pool.query('UPDATE users SET reset_token = ?, reset_token_expiry = ? WHERE email = ?', [
-                token,
-                expiry,
-                email,
-            ]);
-            return result.affectedRows > 0;
-        } catch (error) {
-            throw error;
-        }
-    }
+/**
+ * Find user by ID
+ * @param {number} id
+ * @returns {Promise<Object|null>}
+ */
+User.findById = async function (id) {
+    const user = await User.findOne({
+        where: { id },
+        attributes: ['id', 'email', 'created_at'],
+    });
+    return user ? user.get({ plain: true }) : null;
+};
 
-    /**
-     * Find user by reset token
-     * @param {string} token
-     * @returns {Promise<Object|null>}
-     */
-    static async findByResetToken(token) {
-        try {
-            const [rows] = await pool.query('SELECT * FROM users WHERE reset_token = ? AND reset_token_expiry > NOW()', [token]);
-            return rows[0] || null;
-        } catch (error) {
-            throw error;
-        }
-    }
+/**
+ * Create new user
+ * @param {Object} userData - { email, password_hash }
+ * @returns {Promise<Object>}
+ */
+User.create = async function (userData) {
+    const user = await User.rawCreate({
+        email: userData.email,
+        password_hash: userData.password_hash,
+    });
+    return { id: user.id, email: user.email };
+};
 
-    /**
-     * Update password and clear reset token
-     * @param {number} userId
-     * @param {string} newPasswordHash
-     * @returns {Promise<boolean>}
-     */
-    static async updatePassword(userId, newPasswordHash) {
-        try {
-            const [result] = await pool.query(
-                'UPDATE users SET password_hash = ?, reset_token = NULL, reset_token_expiry = NULL WHERE id = ?',
-                [newPasswordHash, userId]
-            );
-            return result.affectedRows > 0;
-        } catch (error) {
-            throw error;
-        }
-    }
-}
+/**
+ * Update reset token and expiry
+ * @param {string} email
+ * @param {string} token
+ * @param {Date} expiry
+ * @returns {Promise<boolean>}
+ */
+User.setResetToken = async function (email, token, expiry) {
+    const result = await User.rawUpdate({ reset_token: token, reset_token_expiry: expiry }, { where: { email } });
+    return wasUpdated(result);
+};
+
+/**
+ * Find user by reset token
+ * @param {string} token
+ * @returns {Promise<Object|null>}
+ */
+User.findByResetToken = async function (token) {
+    const user = await User.findOne({
+        where: {
+            reset_token: token,
+            reset_token_expiry: { [Op.gt]: sequelize.literal('NOW()') },
+        },
+    });
+    return user ? user.get({ plain: true }) : null;
+};
+
+/**
+ * Update password and clear reset token
+ * @param {number} userId
+ * @param {string} newPasswordHash
+ * @returns {Promise<boolean>}
+ */
+User.updatePassword = async function (userId, newPasswordHash) {
+    const result = await User.rawUpdate(
+        { password_hash: newPasswordHash, reset_token: null, reset_token_expiry: null },
+        { where: { id: userId } }
+    );
+    return wasUpdated(result);
+};
 
 module.exports = User;

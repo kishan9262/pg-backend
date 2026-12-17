@@ -1,5 +1,5 @@
 const { verifyToken } = require('../utils/jwt');
-const { pool } = require('../config/db');
+const User = require('../models/User');
 
 /**
  * Protect routes - verify JWT token from cookie
@@ -29,18 +29,16 @@ const protect = async (req, res, next) => {
             });
         }
 
-        // Get user from database
-        const [users] = await pool.query('SELECT id, email, created_at FROM users WHERE id = ?', [decoded.id]);
+        const user = await User.findById(decoded.id);
 
-        if (users.length === 0) {
+        if (!user) {
             return res.status(401).json({
                 success: false,
                 error: 'User not found. Please login again.',
             });
         }
 
-        // Attach user to request
-        req.user = users[0];
+        req.user = user;
         next();
     } catch (error) {
         console.error('Auth middleware error:', error);

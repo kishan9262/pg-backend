@@ -33,13 +33,7 @@ FLUSH PRIVILEGES;
 EXIT;
 ```
 
-### 3. Run Database Schema
-
-```bash
-mysql -u pgadmin -p pg_management < schema.sql
-```
-
-### 4. Configure Environment
+### 3. Configure Environment
 
 Copy `.env.example` to `.env` and update values:
 
@@ -64,6 +58,24 @@ JWT_EXPIRE=7d
 JWT_COOKIE_EXPIRE=7
 
 FRONTEND_URL=http://localhost:3000
+DB_SSL=false
+```
+
+`DB_SSL=false` is for local MySQL. Omit it, or set `DB_SSL=true`, when connecting to TiDB Cloud.
+
+### 4. Run migrations
+
+Migrations create every table from `schema.sql` and `schema_deposits.sql`:
+
+```bash
+npm run db:migrate
+```
+
+Check status or roll back the last migration:
+
+```bash
+npm run db:migrate:status
+npm run db:migrate:undo
 ```
 
 ### 5. Create Admin User
@@ -156,7 +168,9 @@ Server will run on `http://localhost:5000`
 ```
 backend/
 ├── config/
-│   └── db.js                 # MySQL connection pool
+│   ├── config.js             # Sequelize CLI config
+│   └── db.js                 # Sequelize connection
+├── migrations/               # Schema migrations
 ├── middleware/
 │   ├── auth.js               # JWT authentication
 │   └── errorHandler.js       # Error handling
@@ -167,12 +181,16 @@ backend/
 │   ├── tenantController.js   # Tenants
 │   └── expenseController.js  # Expenses
 ├── models/
+│   ├── index.js              # Associations and bed-status hooks
 │   ├── User.js
 │   ├── PG.js
 │   ├── Room.js
 │   ├── Bed.js
 │   ├── Tenant.js
-│   └── Expense.js
+│   ├── Expense.js
+│   ├── Deposit.js
+│   ├── Payment.js
+│   └── Complaint.js
 ├── routes/
 │   ├── auth.js
 │   ├── pg.js

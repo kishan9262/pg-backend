@@ -1,113 +1,121 @@
-const { pool } = require('../config/db');
+const { DataTypes } = require('sequelize');
+const { sequelize, modelOptions } = require('./sequelize');
+const { preserveWrites, wasUpdated } = require('./preserveWrites');
+const { select } = require('./sql');
 
 /**
- * Room Model - Database operations for rooms table
+ * Room Model - rooms within a PG
  */
-class Room {
-    /**
-     * Get all rooms (optionally filter by PG)
-     * @param {number} pgId - Optional PG ID to filter
-     * @returns {Promise<Array>}
-     */
-    static async getAll(pgId = null) {
-        try {
-            let query = `
-                SELECT 
-                    r.*, 
-                    p.name as pg_name, 
-                    p.location as pg_location,
-                    COUNT(b.id) as total_beds,
-                    SUM(CASE WHEN b.status = 'occupied' THEN 1 ELSE 0 END) as occupied_beds,
-                    SUM(CASE WHEN b.status = 'vacant' THEN 1 ELSE 0 END) as vacant_beds
-                FROM rooms r
-                JOIN pgs p ON r.pg_id = p.id
-                LEFT JOIN beds b ON r.id = b.room_id
-            `;
+const Room = sequelize.define(
+    'Room',
+    {
+        id: {
+            type: DataTypes.INTEGER,
+            autoIncrement: true,
+            primaryKey: true,
+        },
+        pg_id: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+        },
+        room_number: {
+            type: DataTypes.STRING(50),
+            allowNull: false,
+        },
+    },
+    modelOptions('rooms', {
+        indexes: [
+            { name: 'idx_pg_id', fields: ['pg_id'] },
+            { name: 'unique_room_per_pg', unique: true, fields: ['pg_id', 'room_number'] },
+        ],
+    })
+);
 
-            const params = [];
-            if (pgId) {
-                query += ' WHERE r.pg_id = ?';
-                params.push(pgId);
-            }
+preserveWrites(Room);
 
-            query += ' GROUP BY r.id ORDER BY r.created_at DESC';
+/**
+ * Get all rooms (optionally filter by PG)
+ * @param {number} pgId - Optional PG ID to filter
+ * @returns {Promise<Array>}
+ */
+Room.getAll = async function (pgId = null) {
+    let query = `
+        SELECT 
+            r.*, 
+            p.name as pg_name, 
+            p.location as pg_location,
+            COUNT(b.id) as total_beds,
+            SUM(CASE WHEN b.status = 'occupied' THEN 1 ELSE 0 END) as occupied_beds,
+            SUM(CASE WHEN b.status = 'vacant' THEN 1 ELSE 0 END) as vacant_beds
+        FROM rooms r
+        JOIN pgs p ON r.pg_id = p.id
+        LEFT JOIN beds b ON r.id = b.room_id
+    `;
 
-            const [rows] = await pool.query(query, params);
-            return rows;
-        } catch (error) {
-            throw error;
-        }
+    const params = [];
+    if (pgId) {
+        query += ' WHERE r.pg_id = ?';
+        params.push(pgId);
     }
 
-    /**
-     * Get room by ID
-     * @param {number} id
-     * @returns {Promise<Object|null>}
-     */
-    static async getById(id) {
-        try {
-            const [rows] = await pool.query(
-                `SELECT r.*, p.name as pg_name, p.location as pg_location
-                 FROM rooms r
-                 JOIN pgs p ON r.pg_id = p.id
-                 WHERE r.id = ?`,
-                [id]
-            );
-            return rows[0] || null;
-        } catch (error) {
-            throw error;
-        }
-    }
+    query += ' GROUP BY r.id ORDER BY r.created_at DESC';
 
-    /**
-     * Create new room
-     * @param {Object} roomData - { pg_id, room_number }
-     * @returns {Promise<Object>}
-     */
-    static async create(roomData) {
-        try {
-            const [result] = await pool.query('INSERT INTO rooms (pg_id, room_number) VALUES (?, ?)', [
-                roomData.pg_id,
-                roomData.room_number,
-            ]);
-            return {
-                id: result.insertId,
-                pg_id: roomData.pg_id,
-                room_number: roomData.room_number,
-            };
-        } catch (error) {
-            throw error;
-        }
-    }
+    return select(sequelize, query, params);
+};
 
-    /**
-     * Update room
-     * @param {number} id
-     * @param {Object} roomData - { room_number }
-     * @returns {Promise<boolean>}
-     */
-    static async update(id, roomData) {
-        try {
-            const [result] = await pool.query('UPDATE rooms SET room_number = ? WHERE id = ?', [roomData.room_number, id]);
-            return result.affectedRows > 0;
-        } catch (error) {
-            throw error;
-        }
-    }
+/**
+ * Get room by ID
+ * @param {number} id
+ * @returns {Promise<Object|null>}
+ */
+Room.getById = async function (id) {
+    const rows = await select(
+        sequelize,
+        `SELECT r.*, p.name as pg_name, p.location as pg_location
+         FROM rooms r
+         JOIN pgs p ON r.pg_id = p.id
+         WHERE r.id = ?`,
+        [id]
+    );
+    return rows[0] || null;
+};
 
-    /**
-     * Delete room (cascades to beds and tenants)
-     * @param {number} id
-     * @returns {Promise<boolean>}
-     */
-    static async delete(id) {
-        try {
-            const [result] = await pool.query('DELETE FROM rooms WHERE id = ?', [id]);
-            return result.affectedRows > 0;
-        } catch (error) {
-            throw error;
-        }
-    }
-}
+/**
+ * Create new room
+ * @param {Object} roomData - { pg_id, room_number }
+ * @returns {Promise<Object>}
+ */
+Room.create = async function (roomData) {
+    const room = await Room.rawCreate({
+        pg_id: roomData.pg_id,
+        room_number: roomData.room_number,
+    });
+    return {
+        id: room.id,
+        pg_id: room.pg_id,
+        room_number: room.room_number,
+    };
+};
+
+/**
+ * Update room
+ * @param {number} id
+ * @param {Object} roomData - { room_number }
+ * @returns {Promise<boolean>}
+ */
+Room.update = async function (id, roomData) {
+    const result = await Room.rawUpdate({ room_number: roomData.room_number }, { where: { id } });
+    return wasUpdated(result);
+};
+
+/**
+ * Delete room (cascades to beds and tenants)
+ * @param {number} id
+ * @returns {Promise<boolean>}
+ */
+Room.delete = async function (id) {
+    const count = await Room.rawDestroy({ where: { id } });
+    return count > 0;
+};
 
 module.exports = Room;
