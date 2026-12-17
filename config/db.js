@@ -1,13 +1,19 @@
 const mysql = require('mysql2/promise');
 require('dotenv').config();
 
-// Create connection pool
+// Create secure TiDB Cloud connection pool
 const pool = mysql.createPool({
     host: process.env.DB_HOST,
-    port: process.env.DB_PORT || 3306,
+    port: Number(process.env.DB_PORT) || 4000,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
+
+    // Enable SSL/TLS for TiDB Cloud
+    ssl: {
+        minVersion: 'TLSv1.2',
+    },
+
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
@@ -19,11 +25,12 @@ const pool = mysql.createPool({
 const testConnection = async () => {
     try {
         const connection = await pool.getConnection();
-        console.log('✅ MySQL Database connected successfully');
+
+        console.log('✅ TiDB Cloud Database connected successfully');
+
         connection.release();
     } catch (error) {
         console.error('❌ Database connection failed:', error.message);
-        console.error('Please check your database credentials in .env file');
         process.exit(1);
     }
 };
